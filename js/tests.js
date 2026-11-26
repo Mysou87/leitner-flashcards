@@ -340,8 +340,11 @@ function afficherResultatTest(test, a) {
   showView('view-test-fin');
 }
 
-document.getElementById('btn-test-fin-retour').addEventListener('click', () => {
-  refreshDecksView();
-  showView('view-decks');
-  chargerTests();
+// Retour à l'accueil : bouton en bas de la correction et petite flèche en haut
+['btn-test-fin-retour', 'btn-test-fin-haut'].forEach(id => {
+  document.getElementById(id).addEventListener('click', () => {
+    refreshDecksView();
+    showView('view-decks');
+    chargerTests();
+  });
 });
