@@ -176,6 +176,7 @@ async function chargerListeTests() {
         <button class="btn-sm" style="background:${t.is_open ? '#F1F5F9' : 'var(--success)'};color:${t.is_open ? 'var(--text)' : 'white'}"
           data-action="basculer" data-id="${t.id}">${t.is_open ? 'Fermer' : 'Ouvrir'}</button>
         <button class="btn-sm" style="background:var(--primary);color:white" data-action="resultats" data-id="${t.id}">Résultats</button>
+        <button class="btn-sm" data-action="dupliquer" data-id="${t.id}" title="Recréer ce test (mêmes paquets, classes et réglages), fermé">Dupliquer</button>
         <button class="btn-sm" style="background:var(--danger);color:white" data-action="supprimer" data-id="${t.id}">Supprimer</button>
       </td>
     </tr>`).join('');
@@ -200,6 +201,10 @@ document.getElementById('tests-tbody').addEventListener('click', async (e) => {
     else if (testAffiche === test.id) afficherResultats(test.id);
   } else if (btn.dataset.action === 'resultats') {
     afficherResultats(test.id);
+  } else if (btn.dataset.action === 'dupliquer') {
+    btn.disabled = true;
+    await dupliquerTest(test);
+    btn.disabled = false;
   } else if (btn.dataset.action === 'supprimer') {
     if (!confirm(`Supprimer « ${test.name} » et TOUS ses résultats ? C'est définitif.`)) return;
     const { error } = await db.from('tests').delete().eq('id', test.id);
@@ -211,6 +216,47 @@ document.getElementById('tests-tbody').addEventListener('click', async (e) => {
     await chargerListeTests();
   }
 });
+
+// ── Dupliquer un test (2e essai) ──────────────────────────────
+// Mêmes paquets, classes et réglages, nouveau nom « … (2) », créé fermé.
+// Les résultats du test d'origine sont conservés.
+async function dupliquerTest(test) {
+  // « Test (2) » -> « Test (3) », sinon on ajoute « (2) » ; jamais un nom déjà pris
+  const m = test.name.match(/^(.*) \((\d+)\)$/);
+  const base = m ? m[1] : test.name;
+  const pris = new Set(tousLesTests.map(t => t.name));
+  let n = m ? Number(m[2]) + 1 : 2;
+  while (pris.has(`${base} (${n})`)) n++;
+  const nom = `${base} (${n})`;
+
+  // Élèves recalculés à partir des classes actuelles (arrivées, départs depuis
+  // le premier test). Si une classe n'est plus lisible, on garde l'ancienne liste.
+  await chargerGroupes(); // js/admin.js
+  const groupes = test.groupes || [];
+  let eleves = test.student_ids;
+  const trouves = groupesDisponibles.filter(g => groupes.includes(g.nom));
+  if (groupes.length > 0 && trouves.length === groupes.length) {
+    const { data: actifs } = await db.from('students').select('id').eq('is_active', true);
+    const idsActifs = new Set((actifs || []).map(e => e.id));
+    const recalcules = [...new Set(trouves.flatMap(g => g.eleves))].filter(id => idsActifs.has(id));
+    if (recalcules.length > 0) eleves = recalcules;
+  }
+
+  const auteur = document.getElementById('test-auteur').value.trim() || test.created_by || null;
+  const { error } = await db.from('tests').insert({
+    name: nom,
+    deck_ids: test.deck_ids,
+    student_ids: eleves,
+    groupes,
+    nb_questions: test.nb_questions,
+    seuil: test.seuil,
+    created_by: auteur,
+    is_open: false,
+  });
+  if (error) { alert('Erreur : ' + error.message); return; }
+  await chargerListeTests();
+  alert(`Test « ${nom} » créé (fermé). Ouvre-le au moment du cours.`);
+}
 
 // ── Résultats d'un test ───────────────────────────────────────
 async function afficherResultats(testId, { defiler = true } = {}) {
