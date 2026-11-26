@@ -809,6 +809,14 @@ tr.groupe-titre span strong.aucun { color: var(--danger); }
 .qcm-option.choisie .qcm-lettre { background: var(--primary); color: white; }
 .qcm-texte { flex: 1; min-width: 0; overflow-x: auto; }
 .qcm-texte p { margin: 0; }
+/* Barre de fraction KaTeX : 0,04em = moins d'un pixel, que certains
+   navigateurs mobiles n'affichent pas. On impose au moins 1 px. */
+#view-test .katex .frac-line,
+#view-test-fin .katex .frac-line {
+  border-bottom-width: max(1px, 0.04em) !important;
+  min-height: 1px;
+}
+.qcm-option { user-select: none; -webkit-tap-highlight-color: transparent; }
 .qcm-texte img { max-width: 100%; max-height: 30vh; }
 
 .test-nav { display: flex; gap: 10px; }

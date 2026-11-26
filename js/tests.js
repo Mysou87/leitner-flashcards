@@ -189,12 +189,19 @@ function renderQuestionTest() {
   const zone = document.getElementById('test-options');
   zone.innerHTML = '';
   q.options.forEach((opt, i) => {
-    const bouton = document.createElement('button');
-    bouton.type = 'button';
+    // Un <div> plutôt qu'un <button> : certains navigateurs (téléphones,
+    // tablettes) stylent le contenu des boutons à leur façon et la barre de
+    // fraction de KaTeX, très fine, y disparaissait.
+    const bouton = document.createElement('div');
+    bouton.setAttribute('role', 'button');
+    bouton.tabIndex = 0;
     bouton.className = 'qcm-option' + (q.chosen === i ? ' choisie' : '');
     bouton.innerHTML = `<span class="qcm-lettre">${'ABCD'[i]}</span><div class="qcm-texte">${md(opt)}</div>`;
     renderMath(bouton);
     bouton.addEventListener('click', () => choisirReponse(i));
+    bouton.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choisirReponse(i); }
+    });
     zone.appendChild(bouton);
   });
 
