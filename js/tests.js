@@ -272,11 +272,28 @@ document.getElementById('btn-test-envoyer').addEventListener('click', async () =
   btn.textContent = 'Envoyer le test ✓';
 
   if (error) { alert('L\'envoi a échoué. Vérifie ta connexion et réessaie.'); return; }
-  // data vide = déjà envoyé depuis un autre appareil : on relit la version en base
+  // Aucune ligne mise à jour : déjà envoyée depuis un autre appareil, ou
+  // tentative effacée entretemps (« Nouvelle tentative » dans l'admin). On ne
+  // montre un résultat que s'il est réellement enregistré en base.
   let finale = data;
   if (!finale) {
-    const { data: deja } = await db.from('test_attempts').select('*').eq('id', tentative.id).maybeSingle();
-    finale = deja || { ...tentative, ...maj };
+    const { data: enBase } = await db.from('test_attempts').select('*')
+      .eq('test_id', test.id).eq('student_id', student.id).maybeSingle();
+    if (enBase && enBase.submitted_at) {
+      finale = enBase;
+    } else if (enBase) {
+      const { data: maj2 } = await db.from('test_attempts').update(maj)
+        .eq('id', enBase.id).is('submitted_at', null).select().maybeSingle();
+      finale = maj2;
+    } else {
+      const { data: cree } = await db.from('test_attempts')
+        .insert({ test_id: test.id, student_id: student.id, ...maj }).select().maybeSingle();
+      finale = cree;
+    }
+    if (!finale) {
+      alert('Ton test n\'a pas pu être enregistré. Préviens ton enseignante avant de fermer la page.');
+      return;
+    }
   }
   mesTentatives[test.id] = finale;
   testCourant = null;
