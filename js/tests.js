@@ -186,6 +186,19 @@ async function ouvrirTest(test) {
   renderQuestionTest();
 }
 
+// Tirage : au moins une question de chaque paquet coché (une carte au hasard
+// par paquet, paquets pris dans un ordre aléatoire s'il y en a plus que de
+// questions), puis le reste au hasard parmi toutes les cartes restantes.
+// L'ordre final est mélangé, pour ne pas regrouper les questions par paquet.
+function tirerCartes(eligibles, nb) {
+  const parPaquet = {};
+  melanger(eligibles).forEach(c => { (parPaquet[c.deck_id] = parPaquet[c.deck_id] || []).push(c); });
+  const choisies = melanger(Object.values(parPaquet)).slice(0, nb).map(cartes => cartes[0]);
+  const dejaPrises = new Set(choisies.map(c => c.id));
+  const reste = melanger(eligibles.filter(c => !dejaPrises.has(c.id)));
+  return melanger([...choisies, ...reste.slice(0, Math.max(0, nb - choisies.length))]);
+}
+
 async function creerTentative(test) {
   const { data: cartes, error } = await toutesLesLignes(() => db
     .from('cards')
@@ -200,7 +213,7 @@ async function creerTentative(test) {
     return null;
   }
 
-  const questions = melanger(eligibles).slice(0, test.nb_questions).map(c => {
+  const questions = tirerCartes(eligibles, test.nb_questions).map(c => {
     const options = melanger([c.back.trim(), ...distracteursValides(c)]);
     return {
       card_id: c.id,
