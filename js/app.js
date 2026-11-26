@@ -138,6 +138,7 @@ document.getElementById('btn-logout').addEventListener('click', () => {
   allDeckSelections = [];
   testsOuverts = [];
   document.getElementById('tests-ouverts').innerHTML = '';
+  document.getElementById('mes-tests-link').classList.add('hidden');
   document.getElementById('input-firstname').value = '';
   document.getElementById('input-lastname').value = '';
   showView('view-login');

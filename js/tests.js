@@ -54,7 +54,70 @@ async function chargerTests() {
     (tentatives || []).forEach(a => { mesTentatives[a.test_id] = a; });
   }
   renderTestsOuverts();
+  if (!error) await chargerMesTests();
 }
+
+// ── Page « Mes tests » : tous les tests envoyés, ouverts ou fermés ──
+let mesTestsPasses = []; // [{ test, tentative }] du plus récent au plus ancien
+let retourCorrection = 'view-decks'; // d'où on a ouvert la correction
+
+async function chargerMesTests() {
+  const { data: envoyes } = await db
+    .from('test_attempts')
+    .select('*')
+    .eq('student_id', student.id)
+    .not('submitted_at', 'is', null)
+    .order('submitted_at', { ascending: false });
+  const ids = [...new Set((envoyes || []).map(a => a.test_id))];
+  let tests = [];
+  if (ids.length > 0) {
+    const { data } = await db.from('tests').select('id, name, seuil').in('id', ids);
+    tests = data || [];
+  }
+  const parId = Object.fromEntries(tests.map(t => [t.id, t]));
+  mesTestsPasses = (envoyes || [])
+    .filter(a => parId[a.test_id])
+    .map(a => ({ test: parId[a.test_id], tentative: a }));
+
+  const lien = document.getElementById('mes-tests-link');
+  if (mesTestsPasses.length === 0) { lien.classList.add('hidden'); return; }
+  const reussis = mesTestsPasses.filter(x => x.tentative.passed).length;
+  document.getElementById('mes-tests-summary').textContent =
+    `${mesTestsPasses.length} test${mesTestsPasses.length > 1 ? 's' : ''} · ` +
+    `${reussis} réussi${reussis > 1 ? 's' : ''}`;
+  lien.classList.remove('hidden');
+}
+
+function renderMesTests() {
+  const zone = document.getElementById('mes-tests-list');
+  zone.innerHTML = '';
+  mesTestsPasses.forEach(({ test, tentative: a }) => {
+    const date = new Date(a.submitted_at).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' });
+    const carte = document.createElement('div');
+    carte.className = 'deck-card';
+    carte.innerHTML = `
+      <div class="deck-info">
+        <h3>${echapper(test.name)}</h3>
+        <div class="deck-meta">${date} · ${a.passed ? '✅ Réussi' : '❌ Non réussi'}</div>
+      </div>
+      <div class="due-badge ${a.passed ? 'up-to-date' : ''}">${a.score} / ${a.total}</div>`;
+    carte.addEventListener('click', () => {
+      retourCorrection = 'view-mes-tests';
+      afficherResultatTest(test, a);
+    });
+    zone.appendChild(carte);
+  });
+}
+
+document.getElementById('mes-tests-link').addEventListener('click', () => {
+  renderMesTests();
+  showView('view-mes-tests');
+});
+
+document.getElementById('btn-back-mes-tests').addEventListener('click', () => {
+  refreshDecksView();
+  showView('view-decks');
+});
 
 function renderTestsOuverts() {
   const zone = document.getElementById('tests-ouverts');
@@ -81,7 +144,7 @@ function renderTestsOuverts() {
         <div class="deck-meta">${etat}</div>
       </div>
       <div class="due-badge">${badge}</div>`;
-    carte.addEventListener('click', () => ouvrirTest(test));
+    carte.addEventListener('click', () => { retourCorrection = 'view-decks'; ouvrirTest(test); });
     zone.appendChild(carte);
   });
 }
@@ -340,9 +403,16 @@ function afficherResultatTest(test, a) {
   showView('view-test-fin');
 }
 
-// Retour à l'accueil : bouton en bas de la correction et petite flèche en haut
+// Retour depuis la correction (bouton en bas et petite flèche en haut) :
+// vers « Mes tests » si on venait de là, sinon vers l'accueil
 ['btn-test-fin-retour', 'btn-test-fin-haut'].forEach(id => {
   document.getElementById(id).addEventListener('click', () => {
+    if (retourCorrection === 'view-mes-tests') {
+      retourCorrection = 'view-decks';
+      renderMesTests();
+      showView('view-mes-tests');
+      return;
+    }
     refreshDecksView();
     showView('view-decks');
     chargerTests();

@@ -50,6 +50,13 @@
         <div id="boxes-chart" style="display:flex;align-items:flex-end;gap:4px;height:48px;margin-bottom:6px"></div>
         <div id="boxes-legend" style="display:flex;gap:4px;font-size:0.72rem;color:var(--text-light)"></div>
       </div>
+      <div id="mes-tests-link" class="deck-card hidden" style="margin-bottom:20px">
+        <div class="deck-info">
+          <h3>📝 Mes tests</h3>
+          <div class="deck-meta" id="mes-tests-summary"></div>
+        </div>
+        <span style="color:var(--text-light);font-size:1.3rem">→</span>
+      </div>
       <div id="badges-link" class="deck-card hidden" style="margin-bottom:20px">
         <div class="deck-info">
           <h3>🏅 Mes badges</h3>
@@ -160,6 +167,18 @@
     </div>
   </div>
 
+  <!-- ── VUE : MES TESTS ──────────────────────────────────── -->
+  <div id="view-mes-tests" class="view">
+    <div class="top-bar">
+      <button class="btn-ghost" id="btn-back-mes-tests">← Retour</button>
+      <span class="top-bar-name">📝 Mes tests</span>
+      <span style="width:90px"></span>
+    </div>
+    <div class="container">
+      <div id="mes-tests-list"></div>
+    </div>
+  </div>
+
   <!-- ── VUE : RÉSULTAT DU TEST ───────────────────────────── -->
   <div id="view-test-fin" class="view">
     <div class="top-bar">
@@ -182,6 +201,6 @@
   <script src="js/config.js"></script>
   <script src="js/badges.js"></script>
   <script src="js/app.js"></script>
-  <script src="js/tests.js?v=4"></script>
+  <script src="js/tests.js?v=5"></script>
 </body>
 </html>
