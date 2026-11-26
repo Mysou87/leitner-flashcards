@@ -1,0 +1,323 @@
+// ── Tests QCM en classe (app élève) ───────────────────────────
+// Un test est ouvert et fermé par un·e prof depuis l'admin, pour une liste
+// d'élèves précise (ses classes). Plusieurs tests peuvent être ouverts en même
+// temps pour des classes différentes : l'élève ne voit que ceux qui le visent.
+// Chaque élève reçoit ses propres questions, tirées au hasard parmi les cartes
+// des paquets du test qui ont des distracteurs. Une seule tentative.
+
+let testsOuverts = [];  // tests ouverts qui visent l'élève connecté
+let mesTentatives = {}; // test_id -> ligne de test_attempts
+let testCourant = null; // { test, tentative }
+let testIndex = 0;
+
+function echapper(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function melanger(tableau) {
+  const t = [...tableau];
+  for (let i = t.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [t[i], t[j]] = [t[j], t[i]];
+  }
+  return t;
+}
+
+// Distracteurs utilisables d'une carte : au moins 3 textes non vides,
+// différents de la bonne réponse
+function distracteursValides(carte) {
+  if (!Array.isArray(carte.distractors)) return null;
+  const bonne = String(carte.back || '').trim();
+  const d = [...new Set(carte.distractors.map(x => String(x || '').trim()))]
+    .filter(x => x && x !== bonne);
+  return d.length >= 3 ? d.slice(0, 3) : null;
+}
+
+// ── Liste des tests ouverts sur l'accueil ─────────────────────
+async function chargerTests() {
+  if (!student) return;
+  const { data: tests, error } = await db
+    .from('tests')
+    .select('id, name, deck_ids, nb_questions, seuil, is_open')
+    .eq('is_open', true)
+    .contains('student_ids', [student.id]);
+
+  // Table absente (script SQL pas encore lancé) ou réseau : on n'affiche rien
+  testsOuverts = error ? [] : (tests || []);
+  mesTentatives = {};
+  if (testsOuverts.length > 0) {
+    const { data: tentatives } = await db
+      .from('test_attempts')
+      .select('*')
+      .eq('student_id', student.id)
+      .in('test_id', testsOuverts.map(t => t.id));
+    (tentatives || []).forEach(a => { mesTentatives[a.test_id] = a; });
+  }
+  renderTestsOuverts();
+}
+
+function renderTestsOuverts() {
+  const zone = document.getElementById('tests-ouverts');
+  zone.innerHTML = '';
+  testsOuverts.forEach(test => {
+    const a = mesTentatives[test.id];
+    let etat;
+    let badge;
+    if (a && a.submitted_at) {
+      etat = 'Envoyé · touche pour revoir ta correction';
+      badge = `${a.score} / ${a.total}`;
+    } else if (a) {
+      etat = 'Commencé · touche pour continuer';
+      badge = 'Continuer';
+    } else {
+      etat = `${test.nb_questions} questions · réussi à partir de ${test.seuil} %`;
+      badge = 'Commencer';
+    }
+    const carte = document.createElement('div');
+    carte.className = 'deck-card test-ouvert' + (a && a.submitted_at ? ' envoye' : '');
+    carte.innerHTML = `
+      <div class="deck-info">
+        <h3>📝 Test : ${echapper(test.name)}</h3>
+        <div class="deck-meta">${etat}</div>
+      </div>
+      <div class="due-badge">${badge}</div>`;
+    carte.addEventListener('click', () => ouvrirTest(test));
+    zone.appendChild(carte);
+  });
+}
+
+// Un test ouvert pendant que l'élève est déjà sur l'accueil doit apparaitre
+// sans qu'il doive recharger la page
+setInterval(() => {
+  if (!student || document.visibilityState !== 'visible') return;
+  if (!document.getElementById('view-decks').classList.contains('active')) return;
+  chargerTests();
+}, 20000);
+
+// ── Démarrer ou reprendre un test ─────────────────────────────
+async function ouvrirTest(test) {
+  const existante = mesTentatives[test.id];
+  if (existante && existante.submitted_at) {
+    afficherResultatTest(test, existante);
+    return;
+  }
+
+  // Le test a peut-être été fermé depuis l'affichage de l'accueil
+  const { data: frais } = await db.from('tests').select('is_open').eq('id', test.id).maybeSingle();
+  if (!frais || !frais.is_open) {
+    alert('Ce test est fermé.');
+    chargerTests();
+    return;
+  }
+
+  let tentative = existante;
+  if (!tentative) {
+    tentative = await creerTentative(test);
+    if (!tentative) return;
+  }
+  testCourant = { test, tentative };
+  // Reprendre à la première question sans réponse
+  const premiere = tentative.questions.findIndex(q => q.chosen == null);
+  testIndex = premiere === -1 ? 0 : premiere;
+  showView('view-test');
+  renderQuestionTest();
+}
+
+async function creerTentative(test) {
+  const { data: cartes, error } = await toutesLesLignes(() => db
+    .from('cards')
+    .select('id, deck_id, front, back, distractors')
+    .in('deck_id', test.deck_ids)
+    .eq('is_active', true));
+  if (error) { alert('Impossible de charger le test. Réessaie dans un instant.'); return null; }
+
+  const eligibles = (cartes || []).filter(c => distracteursValides(c));
+  if (eligibles.length === 0) {
+    alert('Ce test n\'a pas encore de questions. Préviens ton enseignante.');
+    return null;
+  }
+
+  const questions = melanger(eligibles).slice(0, test.nb_questions).map(c => {
+    const options = melanger([c.back.trim(), ...distracteursValides(c)]);
+    return {
+      card_id: c.id,
+      deck_id: c.deck_id,
+      front: c.front,
+      options,
+      correct: options.indexOf(c.back.trim()),
+      chosen: null,
+    };
+  });
+
+  const { data, error: errInsert } = await db
+    .from('test_attempts')
+    .insert({ test_id: test.id, student_id: student.id, questions })
+    .select()
+    .single();
+
+  if (errInsert) {
+    // Déjà commencé sur un autre appareil : on reprend cette tentative-là
+    const { data: deja } = await db.from('test_attempts').select('*')
+      .eq('test_id', test.id).eq('student_id', student.id).maybeSingle();
+    if (deja) {
+      mesTentatives[test.id] = deja;
+      if (deja.submitted_at) { afficherResultatTest(test, deja); return null; }
+      return deja;
+    }
+    alert('Impossible de démarrer le test. Réessaie dans un instant.');
+    return null;
+  }
+  mesTentatives[test.id] = data;
+  return data;
+}
+
+// ── Affichage d'une question ──────────────────────────────────
+function renderQuestionTest() {
+  const { test, tentative } = testCourant;
+  const qs = tentative.questions;
+  const q = qs[testIndex];
+
+  document.getElementById('test-titre').textContent = test.name;
+  document.getElementById('test-compteur').textContent = `${testIndex + 1} / ${qs.length}`;
+  const repondues = qs.filter(x => x.chosen != null).length;
+  document.getElementById('test-barre').style.width = (repondues / qs.length * 100) + '%';
+
+  const enonce = document.getElementById('test-question');
+  enonce.innerHTML = md(q.front);
+  renderMath(enonce);
+
+  const zone = document.getElementById('test-options');
+  zone.innerHTML = '';
+  q.options.forEach((opt, i) => {
+    const bouton = document.createElement('button');
+    bouton.type = 'button';
+    bouton.className = 'qcm-option' + (q.chosen === i ? ' choisie' : '');
+    bouton.innerHTML = `<span class="qcm-lettre">${'ABCD'[i]}</span><div class="qcm-texte">${md(opt)}</div>`;
+    renderMath(bouton);
+    bouton.addEventListener('click', () => choisirReponse(i));
+    zone.appendChild(bouton);
+  });
+
+  document.getElementById('btn-test-prec').disabled = testIndex === 0;
+  const derniere = testIndex === qs.length - 1;
+  document.getElementById('btn-test-suiv').classList.toggle('hidden', derniere);
+  document.getElementById('btn-test-envoyer').classList.toggle('hidden', !derniere);
+}
+
+let sauvegardeEnAttente = null;
+
+function choisirReponse(i) {
+  const { tentative } = testCourant;
+  tentative.questions[testIndex].chosen = i;
+  renderQuestionTest();
+  // Enregistrer à chaque choix : si l'élève recharge ou change d'appareil,
+  // il retrouve ses réponses
+  sauvegardeEnAttente = db.from('test_attempts')
+    .update({ questions: tentative.questions })
+    .eq('id', tentative.id)
+    .is('submitted_at', null);
+}
+
+document.getElementById('btn-test-prec').addEventListener('click', () => {
+  if (testIndex > 0) { testIndex--; renderQuestionTest(); }
+});
+
+document.getElementById('btn-test-suiv').addEventListener('click', () => {
+  if (testIndex < testCourant.tentative.questions.length - 1) { testIndex++; renderQuestionTest(); }
+});
+
+document.getElementById('btn-test-quitter').addEventListener('click', () => {
+  // Les réponses sont déjà enregistrées : il pourra reprendre tant que le test est ouvert
+  testCourant = null;
+  refreshDecksView();
+  showView('view-decks');
+  chargerTests();
+});
+
+document.getElementById('btn-test-envoyer').addEventListener('click', async () => {
+  const { test, tentative } = testCourant;
+  const qs = tentative.questions;
+  const sansReponse = qs.filter(q => q.chosen == null).length;
+  const message = sansReponse > 0
+    ? `Il te reste ${sansReponse} question${sansReponse > 1 ? 's' : ''} sans réponse (comptée${sansReponse > 1 ? 's' : ''} fausse${sansReponse > 1 ? 's' : ''}). Envoyer quand même ?`
+    : 'Envoyer ton test ? Tu ne pourras plus changer tes réponses.';
+  if (!confirm(message)) return;
+
+  const btn = document.getElementById('btn-test-envoyer');
+  btn.disabled = true;
+  btn.textContent = 'Envoi…';
+  if (sauvegardeEnAttente) await sauvegardeEnAttente;
+
+  const score = qs.filter(q => q.chosen === q.correct).length;
+  const total = qs.length;
+  const maj = {
+    questions: qs,
+    score,
+    total,
+    passed: score * 100 >= test.seuil * total,
+    submitted_at: new Date().toISOString(),
+  };
+  const { data, error } = await db.from('test_attempts')
+    .update(maj).eq('id', tentative.id).is('submitted_at', null)
+    .select().maybeSingle();
+
+  btn.disabled = false;
+  btn.textContent = 'Envoyer le test ✓';
+
+  if (error) { alert('L\'envoi a échoué. Vérifie ta connexion et réessaie.'); return; }
+  // data vide = déjà envoyé depuis un autre appareil : on relit la version en base
+  let finale = data;
+  if (!finale) {
+    const { data: deja } = await db.from('test_attempts').select('*').eq('id', tentative.id).maybeSingle();
+    finale = deja || { ...tentative, ...maj };
+  }
+  mesTentatives[test.id] = finale;
+  testCourant = null;
+  afficherResultatTest(test, finale);
+});
+
+// ── Résultat et correction ────────────────────────────────────
+function afficherResultatTest(test, a) {
+  const pct = a.total > 0 ? Math.round(a.score / a.total * 100) : 0;
+  document.getElementById('test-fin-emoji').textContent = a.passed ? '🎉' : '💪';
+  document.getElementById('test-fin-titre').textContent = a.passed ? 'Test réussi !' : 'Test non réussi';
+  document.getElementById('test-fin-stats').innerHTML = `
+    <div class="stat-row"><span class="stat-label">Test</span><span class="stat-value">${echapper(test.name)}</span></div>
+    <div class="stat-row"><span class="stat-label">Ta note</span><span class="stat-value ${a.passed ? 'good' : 'bad'}">${a.score} / ${a.total} (${pct} %)</span></div>
+    <div class="stat-row"><span class="stat-label">Pour réussir</span><span class="stat-value">${test.seuil} %</span></div>`;
+
+  const liste = document.getElementById('test-correction');
+  liste.innerHTML = '';
+  a.questions.forEach((q, n) => {
+    const juste = q.chosen === q.correct;
+    const bloc = document.createElement('div');
+    bloc.className = 'correction-item ' + (juste ? 'juste' : 'faux');
+    const titre = document.createElement('div');
+    titre.className = 'correction-titre';
+    titre.innerHTML = `<span>${juste ? '✓' : '✗'} Question ${n + 1}</span>${q.chosen == null ? '<span class="correction-vide">sans réponse</span>' : ''}`;
+    const enonce = document.createElement('div');
+    enonce.className = 'correction-enonce';
+    enonce.innerHTML = md(q.front);
+    bloc.append(titre, enonce);
+    q.options.forEach((opt, i) => {
+      const ligne = document.createElement('div');
+      let classe = 'correction-option';
+      let marque = '';
+      if (i === q.correct) { classe += ' bonne'; marque = '✓'; }
+      else if (i === q.chosen) { classe += ' mauvaise'; marque = '✗'; }
+      ligne.className = classe;
+      ligne.innerHTML = `<span class="qcm-lettre">${marque || 'ABCD'[i]}</span><div class="qcm-texte">${md(opt)}</div>`;
+      bloc.appendChild(ligne);
+    });
+    renderMath(bloc);
+    liste.appendChild(bloc);
+  });
+
+  showView('view-test-fin');
+}
+
+document.getElementById('btn-test-fin-retour').addEventListener('click', () => {
+  refreshDecksView();
+  showView('view-decks');
+  chargerTests();
+});

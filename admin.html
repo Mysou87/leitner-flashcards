@@ -33,6 +33,7 @@
       <div class="admin-tab" data-tab="decks">Paquets</div>
       <div class="admin-tab" data-tab="cards">Cartes</div>
       <div class="admin-tab" data-tab="quiz">Interroger</div>
+      <div class="admin-tab" data-tab="tests">Tests</div>
     </nav>
 
     <div class="admin-content">
@@ -325,6 +326,81 @@
         </div>
       </div>
 
+      <!-- ── TESTS QCM ────────────────────────────────────── -->
+      <div id="tab-tests" class="admin-section">
+        <h2>Tests QCM en classe</h2>
+
+        <div class="panel">
+          <h3>Créer un test</h3>
+          <div class="form-row">
+            <div>
+              <label>Nom du test</label>
+              <input type="text" id="test-nom" placeholder="Test MRUA">
+            </div>
+            <div>
+              <label>Créé par</label>
+              <input type="text" id="test-auteur" placeholder="Mme Van Overmeir">
+            </div>
+          </div>
+          <label>Paquets</label>
+          <div class="filtres">
+            <label>Année <select id="test-filter-year"></select></label>
+            <label>Cours <select id="test-filter-subject"></select></label>
+          </div>
+          <div id="test-decks-list" class="quiz-decks"><div class="spinner">Chargement…</div></div>
+          <p class="hint" id="test-eligibles"></p>
+          <label>Classes</label>
+          <div id="test-groupes" class="assign-groups" style="margin-left:0"></div>
+          <div class="form-row">
+            <div>
+              <label>Nombre de questions</label>
+              <input type="number" id="test-nb" value="10" min="1" max="50">
+            </div>
+            <div>
+              <label>Réussite à partir de (%)</label>
+              <input type="number" id="test-seuil" value="80" min="0" max="100">
+            </div>
+          </div>
+          <button class="btn-secondary" id="btn-test-creer" style="width:auto">Créer le test (fermé)</button>
+          <p id="test-creer-msg" class="hidden" style="margin-top:8px"></p>
+        </div>
+
+        <div class="panel">
+          <div class="quiz-header" style="margin-bottom:12px">
+            <h3 style="margin:0">Tests</h3>
+            <label class="quiz-option"><input type="checkbox" id="tests-miens"> Seulement les miens</label>
+          </div>
+          <div style="overflow-x:auto">
+            <table>
+              <thead>
+                <tr><th>Test</th><th>Classes</th><th>Créé par</th><th>Statut</th><th>Envoyés</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="tests-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel hidden" id="test-resultats">
+          <div class="quiz-header">
+            <h3 id="test-resultats-titre" style="margin:0">Résultats</h3>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn-sm" id="btn-test-rafraichir">↻ Actualiser</button>
+              <button class="btn-sm" id="btn-test-excel">⬇ Excel</button>
+            </div>
+          </div>
+          <p class="hint" id="test-resultats-bilan" style="margin-top:8px"></p>
+          <div id="test-plus-rates"></div>
+          <div style="overflow-x:auto">
+            <table>
+              <thead>
+                <tr><th>Élève</th><th>Classe</th><th>Statut</th><th>Note</th><th>Résultat</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="test-resultats-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
     </div><!-- /admin-content -->
   </div><!-- /admin-panel -->
 
@@ -339,6 +415,14 @@
       <div style="margin-bottom:16px">
         <label>Réponse (verso)</label>
         <textarea id="edit-card-back" style="min-height:100px"></textarea>
+      </div>
+      <div style="margin-bottom:16px">
+        <label>Mauvaises réponses pour les tests QCM (3 nécessaires)</label>
+        <div class="distracteurs-liste">
+          <textarea id="edit-card-d1" placeholder="Distracteur 1"></textarea>
+          <textarea id="edit-card-d2" placeholder="Distracteur 2"></textarea>
+          <textarea id="edit-card-d3" placeholder="Distracteur 3"></textarea>
+        </div>
       </div>
       <div style="display:flex;gap:10px">
         <button class="btn-primary" id="btn-save-card-edit" style="flex:1">Enregistrer</button>
@@ -356,5 +440,6 @@
   <script src="js/config.js"></script>
   <script src="js/badges.js"></script>
   <script src="js/admin.js"></script>
+  <script src="js/admin-tests.js"></script>
 </body>
 </html>

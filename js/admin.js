@@ -22,6 +22,7 @@ document.querySelectorAll('.admin-tab').forEach(tab => {
     if (tab.dataset.tab === 'decks') loadDecks();
     if (tab.dataset.tab === 'dashboard') loadDashboard();
     if (tab.dataset.tab === 'quiz') loadQuizDecks();
+    if (tab.dataset.tab === 'tests') loadTests(); // js/admin-tests.js
   });
 });
 
@@ -812,12 +813,16 @@ async function loadCards() {
     return;
   }
 
-  cards.forEach(c => { cardData[c.id] = { front: c.front, back: c.back }; });
+  cards.forEach(c => { cardData[c.id] = { front: c.front, back: c.back, distractors: c.distractors }; });
+  // Avant le script SQL des tests, la colonne n'existe pas : on ne l'écrit pas
+  colonneDistracteurs = cards.length > 0 && 'distractors' in cards[0];
+  const qcmPret = c => Array.isArray(c.distractors) && c.distractors.filter(d => String(d || '').trim()).length >= 3;
   tbody.innerHTML = cards.map(c => `
     <tr style="${!c.is_active ? 'opacity:0.5' : ''}">
       <td><div class="cards-cell" data-recto="${c.id}"></div></td>
       <td><div class="cards-cell" data-verso="${c.id}"></div></td>
-      <td><span class="badge ${c.is_active ? 'badge-green' : 'badge-gray'}">${c.is_active ? 'Active' : 'Inactive'}</span></td>
+      <td><span class="badge ${c.is_active ? 'badge-green' : 'badge-gray'}">${c.is_active ? 'Active' : 'Inactive'}</span>
+        ${colonneDistracteurs ? `<br><span class="badge ${qcmPret(c) ? 'badge-blue' : 'badge-gray'}" style="margin-top:4px" title="${qcmPret(c) ? 'Peut tomber dans un test QCM' : 'Pas de distracteurs : ne tombe pas dans les tests'}">${qcmPret(c) ? 'QCM ✓' : 'QCM —'}</span>` : ''}</td>
       <td style="white-space:nowrap;display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn-sm" style="background:var(--primary);color:white"
           onclick="editCard('${c.id}', cardData['${c.id}'].front, cardData['${c.id}'].back)">Modifier</button>
@@ -850,11 +855,15 @@ document.getElementById('form-add-card').addEventListener('submit', async (e) =>
 });
 
 let editingCardId = null;
+let colonneDistracteurs = false;
 
 function editCard(id, currentFront, currentBack) {
   editingCardId = id;
   document.getElementById('edit-card-front').value = currentFront;
   document.getElementById('edit-card-back').value = currentBack;
+  const d = (cardData[id] && Array.isArray(cardData[id].distractors)) ? cardData[id].distractors : [];
+  [1, 2, 3].forEach(n => { document.getElementById(`edit-card-d${n}`).value = d[n - 1] || ''; });
+  document.querySelector('.distracteurs-liste').parentElement.classList.toggle('hidden', !colonneDistracteurs);
   document.getElementById('edit-card-msg').classList.add('hidden');
   document.getElementById('modal-edit-card').classList.remove('hidden');
 }
@@ -874,7 +883,12 @@ document.getElementById('btn-save-card-edit').addEventListener('click', async ()
   const btn = document.getElementById('btn-save-card-edit');
   btn.disabled = true;
   btn.textContent = 'Enregistrement…';
-  const { error } = await db.from('cards').update({ front, back }).eq('id', editingCardId);
+  const maj = { front, back };
+  if (colonneDistracteurs) {
+    const d = [1, 2, 3].map(n => document.getElementById(`edit-card-d${n}`).value.trim()).filter(Boolean);
+    maj.distractors = d.length > 0 ? d : null;
+  }
+  const { error } = await db.from('cards').update(maj).eq('id', editingCardId);
   btn.disabled = false;
   btn.textContent = 'Enregistrer';
   if (error) { showMsg('edit-card-msg', 'Erreur : ' + error.message, true); return; }

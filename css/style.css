@@ -774,3 +774,71 @@ tr.groupe-titre span strong.aucun { color: var(--danger); }
   table { font-size: 0.82rem; }
   th, td { padding: 8px; }
 }
+
+/* ─── TESTS QCM (élève) ──────────────────────────────────── */
+.deck-card.test-ouvert {
+  background: #FEF3C7;
+  border: 2px solid #F59E0B;
+  margin-bottom: 18px;
+}
+.deck-card.test-ouvert h3 { color: #92400E; }
+.deck-card.test-ouvert .due-badge { background: #F59E0B; color: white; }
+.deck-card.test-ouvert.envoye { background: #F1F5F9; border-color: #CBD5E1; }
+.deck-card.test-ouvert.envoye h3 { color: var(--text); }
+.deck-card.test-ouvert.envoye .due-badge { background: #64748B; }
+
+.test-titre { font-size: 0.8rem; font-weight: 700; color: var(--text-light); text-transform: uppercase; letter-spacing: 0.05em; }
+.flashcard.test-question { min-height: 0; margin-bottom: 16px; }
+
+.qcm-options { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+.qcm-option, .correction-option {
+  display: flex; align-items: flex-start; gap: 12px;
+  width: 100%; text-align: left;
+  background: white; color: var(--text);
+  border: 2px solid var(--border); border-radius: var(--radius);
+  padding: 12px 14px; font-size: 1rem; font-family: inherit;
+}
+.qcm-option { cursor: pointer; }
+.qcm-option:hover { border-color: var(--primary); }
+.qcm-option.choisie { border-color: var(--primary); background: #E0F2FE; }
+.qcm-lettre {
+  flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%;
+  background: #F1F5F9; font-weight: 700; font-size: 0.85rem;
+  display: flex; align-items: center; justify-content: center;
+}
+.qcm-option.choisie .qcm-lettre { background: var(--primary); color: white; }
+.qcm-texte { flex: 1; min-width: 0; overflow-x: auto; }
+.qcm-texte p { margin: 0; }
+.qcm-texte img { max-width: 100%; max-height: 30vh; }
+
+.test-nav { display: flex; gap: 10px; }
+.test-nav button { flex: 1; }
+.test-nav button:disabled { opacity: 0.4; cursor: default; }
+
+.correction-item {
+  background: white; border-radius: var(--radius);
+  padding: 14px; margin-bottom: 12px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  border-left: 5px solid var(--danger);
+}
+.correction-item.juste { border-left-color: var(--success); }
+.correction-titre { display: flex; justify-content: space-between; font-weight: 700; font-size: 0.85rem; margin-bottom: 6px; }
+.correction-item.juste .correction-titre { color: var(--success-dark); }
+.correction-item.faux .correction-titre { color: var(--danger); }
+.correction-vide { font-weight: 400; color: var(--text-light); }
+.correction-enonce { margin-bottom: 10px; }
+.correction-enonce p { margin: 0; }
+.correction-option { padding: 8px 10px; margin-top: 6px; font-size: 0.92rem; }
+.correction-option.bonne { border-color: var(--success); background: #F0FDF4; }
+.correction-option.bonne .qcm-lettre { background: var(--success); color: white; }
+.correction-option.mauvaise { border-color: var(--danger); background: #FEF2F2; }
+.correction-option.mauvaise .qcm-lettre { background: var(--danger); color: white; }
+
+/* ─── TESTS QCM (admin) ──────────────────────────────────── */
+.test-ligne-ouverte td { background: #FFFBEB; }
+.test-detail td { background: #F8FAFC; font-size: 0.84rem; }
+.test-detail-q { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.test-detail-q:last-child { border-bottom: none; }
+.test-detail-q p { display: inline; margin: 0; }
+.distracteurs-liste { display: flex; flex-direction: column; gap: 6px; }
+.distracteurs-liste textarea { min-height: 44px; }

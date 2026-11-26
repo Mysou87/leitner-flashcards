@@ -136,6 +136,8 @@ document.getElementById('btn-logout').addEventListener('click', () => {
   allCardIds = [];
   allSessionsStudent = [];
   allDeckSelections = [];
+  testsOuverts = [];
+  document.getElementById('tests-ouverts').innerHTML = '';
   document.getElementById('input-firstname').value = '';
   document.getElementById('input-lastname').value = '';
   showView('view-login');
@@ -181,6 +183,7 @@ async function loadDecksView({ silent = false } = {}) {
 
   refreshDecksView();
   annoncerNouveauxPaquets();
+  chargerTests(); // js/tests.js
 }
 
 // ── Annonce des paquets ajoutés par la professeure ────────────
