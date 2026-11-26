@@ -36,6 +36,12 @@ const GROUPES_ELEVES = [
   { nom: '4C Maths', onglet: '4C Maths' },
   { nom: '5e Maths 6h A', onglet: '5Maths6A' },
   { nom: '5e Maths 6h B', onglet: '5Maths6B' },
+  // Groupe fixe, hors classeur : liste d'élèves écrite ici (ids de `students`).
+  // Sert à essayer les tests et les attributions sur les fiches des profs.
+  { nom: 'Profs (test)', eleves: [
+    'ad1cd925-4f25-4e2b-8748-1e148a3c79e2', // Laureline Van Overmeir
+    '20762e51-057e-4350-88cd-e991050c2f46', // Nicolas Cormond
+  ] },
 ];
 
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);

@@ -580,27 +580,10 @@ let groupesDisponibles = []; // [{ nom, eleves: [id, …] }]
 async function chargerGroupes() {
   if (groupesDisponibles.length > 0) return;
 
-  const { data: cours, error: errCours } =
-    await db.from('suivi_courses').select('id, sheet_name');
-  if (errCours || !cours) return; // pas de données de suivi : on s'en passe
-
-  const idParOnglet = new Map(cours.map(c => [c.sheet_name, c.id]));
-  const voulus = GROUPES_ELEVES
-    .map(g => ({ ...g, courseId: idParOnglet.get(g.onglet) }))
-    .filter(g => g.courseId != null);
-  if (voulus.length === 0) return;
-
-  const { data: inscriptions, error: errInscr } = await db
-    .from('suivi_enrollments')
-    .select('course_id, student_id')
-    .eq('is_active', true)
-    .in('course_id', voulus.map(g => g.courseId));
-  if (errInscr || !inscriptions) return;
-
-  groupesDisponibles = voulus.map(g => ({
-    nom: g.nom,
-    eleves: inscriptions.filter(i => i.course_id === g.courseId).map(i => i.student_id),
-  })).filter(g => g.eleves.length > 0);
+  groupesDisponibles = [...await groupesDuSuivi(), ...GROUPES_ELEVES
+    // Groupes fixes (liste d'élèves écrite dans config.js), hors classeur
+    .filter(g => Array.isArray(g.eleves) && g.eleves.length > 0)
+    .map(g => ({ nom: g.nom, eleves: [...g.eleves] }))];
 
   groupesParEleve = new Map();
   groupesDisponibles.forEach(g => {
@@ -609,6 +592,32 @@ async function chargerGroupes() {
       groupesParEleve.get(id).push(g.nom);
     });
   });
+}
+
+// Groupes lus dans les tables de l'app de suivi. Liste vide si elles sont illisibles.
+async function groupesDuSuivi() {
+  const { data: cours, error: errCours } =
+    await db.from('suivi_courses').select('id, sheet_name');
+  if (errCours || !cours) return []; // pas de données de suivi : on s'en passe
+
+  const idParOnglet = new Map(cours.map(c => [c.sheet_name, c.id]));
+  const voulus = GROUPES_ELEVES
+    .filter(g => g.onglet)
+    .map(g => ({ ...g, courseId: idParOnglet.get(g.onglet) }))
+    .filter(g => g.courseId != null);
+  if (voulus.length === 0) return [];
+
+  const { data: inscriptions, error: errInscr } = await db
+    .from('suivi_enrollments')
+    .select('course_id, student_id')
+    .eq('is_active', true)
+    .in('course_id', voulus.map(g => g.courseId));
+  if (errInscr || !inscriptions) return [];
+
+  return voulus.map(g => ({
+    nom: g.nom,
+    eleves: inscriptions.filter(i => i.course_id === g.courseId).map(i => i.student_id),
+  })).filter(g => g.eleves.length > 0);
 }
 
 async function loadAssign() {
