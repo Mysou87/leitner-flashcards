@@ -828,6 +828,8 @@ tr.groupe-titre span strong.aucun { color: var(--danger); }
 .correction-vide { font-weight: 400; color: var(--text-light); }
 .correction-enonce { margin-bottom: 10px; }
 .correction-enonce p { margin: 0; }
+.correction-enonce img, .test-question img { display: block; max-width: 100%; height: auto; max-height: 35vh; margin-top: 6px; }
+.correction-item { overflow-x: auto; }
 .correction-option { padding: 8px 10px; margin-top: 6px; font-size: 0.92rem; }
 .correction-option.bonne { border-color: var(--success); background: #F0FDF4; }
 .correction-option.bonne .qcm-lettre { background: var(--success); color: white; }
@@ -840,5 +842,6 @@ tr.groupe-titre span strong.aucun { color: var(--danger); }
 .test-detail-q { padding: 6px 0; border-bottom: 1px solid var(--border); }
 .test-detail-q:last-child { border-bottom: none; }
 .test-detail-q p { display: inline; margin: 0; }
+.test-detail-q img { display: block; max-width: 260px; max-height: 180px; height: auto; margin: 4px 0; }
 .distracteurs-liste { display: flex; flex-direction: column; gap: 6px; }
 .distracteurs-liste textarea { min-height: 44px; }
