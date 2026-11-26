@@ -853,3 +853,15 @@ tr.groupe-titre span strong.aucun { color: var(--danger); }
 .test-detail-q img { display: block; max-width: 260px; max-height: 180px; height: auto; margin: 4px 0; }
 .distracteurs-liste { display: flex; flex-direction: column; gap: 6px; }
 .distracteurs-liste textarea { min-height: 44px; }
+
+/* ─── LIENS VERS LES PAGES (accueil), une ligne chacun ───── */
+.liens-pages { margin-bottom: 20px; }
+.deck-card.lien-compact { padding: 11px 16px; margin-bottom: 8px; }
+.deck-card.lien-compact .deck-info {
+  display: flex; align-items: baseline; gap: 6px; min-width: 0;
+  white-space: nowrap; overflow: hidden;
+}
+.deck-card.lien-compact h3 { margin: 0; flex-shrink: 0; }
+.deck-card.lien-compact .deck-meta { overflow: hidden; text-overflow: ellipsis; }
+.deck-card.lien-compact .deck-meta:not(:empty)::before { content: "– "; }
+.lien-fleche { color: var(--text-light); font-size: 1.2rem; margin-left: 8px; }
