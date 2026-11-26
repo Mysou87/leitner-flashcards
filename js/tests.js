@@ -281,12 +281,41 @@ function choisirReponse(i) {
   tentative.questions[testIndex].chosen = i;
   renderQuestionTest();
   // Enregistrer à chaque choix : si l'élève recharge ou change d'appareil,
-  // il retrouve ses réponses
+  // il retrouve ses réponses. Aucune ligne mise à jour = copie déjà ramassée.
   sauvegardeEnAttente = db.from('test_attempts')
     .update({ questions: tentative.questions })
     .eq('id', tentative.id)
-    .is('submitted_at', null);
+    .is('submitted_at', null)
+    .select('id')
+    .then(({ data, error }) => {
+      if (!error && data && data.length === 0) verifierRamassage();
+    });
 }
+
+// L'enseignante a fermé le test pendant que l'élève le passait : sa copie a
+// été envoyée telle quelle depuis l'admin. On le prévient et on montre la
+// correction. Renvoie true si c'est le cas.
+let verificationEnCours = false;
+async function verifierRamassage() {
+  if (!testCourant || verificationEnCours) return false;
+  verificationEnCours = true;
+  const { test, tentative } = testCourant;
+  const { data } = await db.from('test_attempts').select('*').eq('id', tentative.id).maybeSingle();
+  verificationEnCours = false;
+  if (!data || !data.submitted_at || !testCourant) return false;
+  mesTentatives[test.id] = data;
+  testCourant = null;
+  alert('Le test a été fermé par ton enseignante : tes réponses ont été envoyées telles quelles.');
+  afficherResultatTest(test, data);
+  return true;
+}
+
+// Sans clic de l'élève, on s'en rend compte au plus tard après 15 secondes
+setInterval(() => {
+  if (!testCourant || document.visibilityState !== 'visible') return;
+  if (!document.getElementById('view-test').classList.contains('active')) return;
+  verifierRamassage();
+}, 15000);
 
 document.getElementById('btn-test-prec').addEventListener('click', () => {
   if (testIndex > 0) { testIndex--; renderQuestionTest(); }
@@ -317,6 +346,11 @@ document.getElementById('btn-test-envoyer').addEventListener('click', async () =
   btn.disabled = true;
   btn.textContent = 'Envoi…';
   if (sauvegardeEnAttente) await sauvegardeEnAttente;
+  if (!testCourant) { // ramassée entretemps : la correction est déjà affichée
+    btn.disabled = false;
+    btn.textContent = 'Envoyer le test ✓';
+    return;
+  }
 
   const score = qs.filter(q => q.chosen === q.correct).length;
   const total = qs.length;
@@ -343,6 +377,8 @@ document.getElementById('btn-test-envoyer').addEventListener('click', async () =
     const { data: enBase } = await db.from('test_attempts').select('*')
       .eq('test_id', test.id).eq('student_id', student.id).maybeSingle();
     if (enBase && enBase.submitted_at) {
+      // Ramassée à la fermeture (ou envoyée depuis un autre appareil)
+      alert('Ton test avait déjà été envoyé (fermeture du test par ton enseignante) : voici ta correction.');
       finale = enBase;
     } else if (enBase) {
       const { data: maj2 } = await db.from('test_attempts').update(maj)

@@ -193,9 +193,28 @@ document.getElementById('tests-tbody').addEventListener('click', async (e) => {
   if (btn.dataset.action === 'basculer') {
     const ouvrir = !test.is_open;
     if (ouvrir && !confirm(`Ouvrir « ${test.name} » ? Les élèves de ${(test.groupes || []).join(', ')} pourront le passer dès maintenant.`)) return;
+
+    // Fermer = ramasser les copies : les tentatives commencées mais pas
+    // envoyées sont envoyées telles quelles (sans réponse = faux).
+    let enCours = [];
+    if (!ouvrir) {
+      const { data } = await db.from('test_attempts').select('id, questions')
+        .eq('test_id', test.id).is('submitted_at', null);
+      enCours = data || [];
+      const message = enCours.length > 0
+        ? `${enCours.length} élève${enCours.length > 1 ? 's n\'ont' : ' n\'a'} pas encore envoyé : ` +
+          `${enCours.length > 1 ? 'leurs' : 'ses'} réponses seront ramassées et corrigées telles quelles. Fermer quand même ?`
+        : `Fermer « ${test.name} » ?`;
+      if (!confirm(message)) return;
+    }
+
     btn.disabled = true;
     const { error } = await db.from('tests').update({ is_open: ouvrir }).eq('id', test.id);
     if (error) { alert('Erreur : ' + error.message); btn.disabled = false; return; }
+    if (!ouvrir && enCours.length > 0) {
+      const echecs = await ramasserCopies(test, enCours);
+      if (echecs > 0) alert(`${echecs} copie(s) n'ont pas pu être ramassées (problème de connexion ?). Rouvre puis referme le test pour réessayer.`);
+    }
     await chargerListeTests();
     if (ouvrir) afficherResultats(test.id);
     else if (testAffiche === test.id) afficherResultats(test.id);
@@ -216,6 +235,25 @@ document.getElementById('tests-tbody').addEventListener('click', async (e) => {
     await chargerListeTests();
   }
 });
+
+// ── Ramassage des copies à la fermeture ───────────────────────
+// Même calcul que l'envoi côté élève. Le filtre « submitted_at is null »
+// évite d'écraser une copie envoyée par l'élève au même moment.
+// Renvoie le nombre de copies qui n'ont pas pu être enregistrées.
+async function ramasserCopies(test, tentatives) {
+  const maintenant = new Date().toISOString();
+  const resultats = await Promise.all(tentatives.map(a => {
+    const qs = a.questions || [];
+    const score = qs.filter(q => q.chosen === q.correct).length;
+    return db.from('test_attempts').update({
+      score,
+      total: qs.length,
+      passed: score * 100 >= test.seuil * qs.length,
+      submitted_at: maintenant,
+    }).eq('id', a.id).is('submitted_at', null);
+  }));
+  return resultats.filter(r => r.error).length;
+}
 
 // ── Dupliquer un test (2e essai) ──────────────────────────────
 // Mêmes paquets, classes et réglages, nouveau nom « … (2) », créé fermé.
