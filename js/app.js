@@ -19,6 +19,37 @@ function showView(id) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   document.getElementById(id).classList.add('active');
   window.scrollTo(0, 0);
+  // Mémorisée le temps de l'onglet : un rechargement (« tirer vers le bas »)
+  // ramène sur la même page, une nouvelle visite repart de l'accueil.
+  try { sessionStorage.setItem(VUE_STORAGE_KEY, id); } catch (e) { /* stockage indisponible */ }
+}
+
+const VUE_STORAGE_KEY = 'leitner_vue';
+
+// Pages qu'on sait redessiner après un rechargement. Les autres (révision en
+// cours, test en cours, fin de session) ramènent à l'accueil : les réponses
+// déjà données sont enregistrées, et un test en cours se reprend depuis son
+// bandeau.
+// À lire AVANT la reconnexion : celle-ci affiche l'accueil, ce qui écrase la
+// page mémorisée.
+function vueMemorisee() {
+  try { return sessionStorage.getItem(VUE_STORAGE_KEY); } catch (e) { return null; }
+}
+
+async function restaurerVue(vue) {
+  if (vue === 'view-deck-selection') {
+    renderDeckSelectionView();
+    showView('view-deck-selection');
+  } else if (vue === 'view-badges') {
+    renderBadgesGrid('badges-list-page');
+    showView('view-badges');
+  } else if (vue === 'view-mes-tests') {
+    await chargerTests(); // js/tests.js : la liste doit être chargée avant d'être dessinée
+    if (!document.getElementById('mes-tests-link').classList.contains('hidden')) {
+      renderMesTests();
+      showView('view-mes-tests');
+    }
+  }
 }
 
 function today() {
@@ -99,6 +130,7 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
 async function autoLogin() {
   const id = storedStudentId();
   if (!id) return;
+  const vueAvantRechargement = vueMemorisee();
 
   const form = document.getElementById('login-form');
   const loadingEl = document.getElementById('login-loading');
@@ -123,6 +155,7 @@ async function autoLogin() {
 
   student = data;
   await loadDecksView();
+  await restaurerVue(vueAvantRechargement);
   loadingEl.classList.add('hidden');
   form.classList.remove('hidden');
 }

@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#0EA5E9">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Flashcards">
-  <link rel="stylesheet" href="css/style.css?v=3">
+  <link rel="stylesheet" href="css/style.css?v=4">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
 </head>
 <body>
@@ -73,6 +73,14 @@
           </div>
           <span class="lien-fleche">→</span>
         </div>
+        <!-- App de suivi : même site, connexion partagée (clé leitner_student_id) -->
+        <a id="suivi-link" class="deck-card lien-compact" href="../suivi-eleves/">
+          <div class="deck-info">
+            <h3>📊 Mes résultats</h3>
+            <span class="deck-meta">DL, quiz, BEX, bulletins</span>
+          </div>
+          <span class="lien-fleche">→</span>
+        </a>
       </div>
       <div id="decks-list"><div class="spinner">Chargement…</div></div>
     </div>
@@ -203,7 +211,7 @@
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/badges.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/app.js?v=2"></script>
   <script src="js/tests.js?v=7"></script>
 </body>
 </html>

@@ -865,3 +865,4 @@ tr.groupe-titre span strong.aucun { color: var(--danger); }
 .deck-card.lien-compact .deck-meta { overflow: hidden; text-overflow: ellipsis; }
 .deck-card.lien-compact .deck-meta:not(:empty)::before { content: "– "; }
 .lien-fleche { color: var(--text-light); font-size: 1.2rem; margin-left: 8px; }
+a.deck-card { text-decoration: none; color: inherit; }
